@@ -23,6 +23,12 @@ The app asks for a code each time it is opened, and again after 10 minutes away 
 3. The member is emailed how to pay, and presses **Payment done** after sending the e-Transfer.
 4. The approver checks the bank and presses **Payment received**. The member gets the confirmation and a calendar invite.
 
+Until an **Interac email** is in the Settings tab, step 3 shows only the **Payment done** button, with no payment details.
+
+### Event tickets
+
+The admin adds an event in the app and members register at once, with no payment. Each registration gets one QR ticket by email and in the app, good for everyone in that group. At the door the admin opens the event, presses **Scan tickets**, and sees how many registered, came, and are still to come. Names can be tapped instead of scanned.
+
 Nobody types bookings into the sheet. Donation totals add themselves up in its Money tab.
 
 ## What is in each folder
@@ -46,4 +52,4 @@ npm run test:all    # everything, about 15 minutes
 
 ## Credits
 
-The mantras come from the Arya Satsang Gutka, https://hubnyou.github.io/AryaSamaj/. Facts about the mandir come from https://www.mississaugaaryasamaj.org/.
+The ticket scanner uses [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe, Apache 2.0 licence. The mantras come from the Arya Satsang Gutka, https://hubnyou.github.io/AryaSamaj/. Facts about the mandir come from https://www.mississaugaaryasamaj.org/.

@@ -18,4 +18,10 @@ def make(out, **v):
     open(at(*out), 'w', encoding='utf-8').write(page)
 make(('docs', 'index.html'), LOGO='img/logo.jpg', LIT='img/lit.jpg', FIRE='img/fire.gif', STRIP='img/strip.jpg', BOOKV=book, HEAD=HEAD, TAIL=TAIL)
 make(('google', 'Index.html'), LOGO=PICTURES + 'logo.jpg', LIT=PICTURES + 'lit.jpg', FIRE=PICTURES + 'fire.gif', STRIP=PICTURES + 'strip.jpg', BOOKV=book, HEAD='', TAIL='')
+# the ticket scanner's QR reader: jsQR 1.4.0 by Cosmo Wolfe, Apache 2.0 licence, https://github.com/cozmo/jsQR
+if not os.path.exists(at('docs', 'jsqr.js')):
+    import urllib.request
+    lib = urllib.request.urlopen('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', timeout=60).read()
+    assert hashlib.sha256(lib).hexdigest() == 'bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859', 'unexpected file'
+    open(at('docs', 'jsqr.js'), 'wb').write(lib)
 print('built')
