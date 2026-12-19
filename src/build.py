@@ -1,0 +1,21 @@
+"""Builds the app from src/app.html:  python3 src/build.py
+   docs/index.html    the version with its own web address (GitHub Pages, the QR code)
+   google/Index.html  the version that runs inside Google Apps Script"""
+import hashlib, os, re
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+at = lambda *p: os.path.join(ROOT, *p)
+src = open(at('src', 'app.html'), encoding='utf-8').read()
+book = hashlib.sha256(open(at('docs', 'gutka.json'), 'rb').read()).hexdigest()[:8]
+PICTURES = 'https://eklavya2008.github.io/arya-samaj-app/img/'  # change together with PICTURES in google/Code.gs
+HEAD = '''<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#8a1028"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Arya Samaj">
+<link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png"><script src="config.js"></script>
+'''
+TAIL = '<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>\n'
+def make(out, **v):
+    page = re.sub(r'\{\{([A-Z]+)\}\}', lambda m: v[m.group(1)], src)
+    page = page.replace('<title>Samaj booking app</title>', '<title>Arya Samaj Mississauga</title>')
+    page = re.sub(r'<meta name="claude:search"[^>]*>', '<meta name="description" content="Book a hawan or the hall, join an event and read the mantras. Arya Samaj Mississauga.">', page)
+    open(at(*out), 'w', encoding='utf-8').write(page)
+make(('docs', 'index.html'), LOGO='img/logo.jpg', LIT='img/lit.jpg', FIRE='img/fire.gif', STRIP='img/strip.jpg', BOOKV=book, HEAD=HEAD, TAIL=TAIL)
+make(('google', 'Index.html'), LOGO=PICTURES + 'logo.jpg', LIT=PICTURES + 'lit.jpg', FIRE=PICTURES + 'fire.gif', STRIP=PICTURES + 'strip.jpg', BOOKV=book, HEAD='', TAIL='')
+print('built')

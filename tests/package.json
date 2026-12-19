@@ -1,0 +1,9 @@
+{
+  "name": "arya-samaj-app-tests",
+  "private": true,
+  "scripts": {
+    "test": "node probe.js && node fuzz.js && node admin.js",
+    "test:all": "npm test && node e2e.js && node deep.js"
+  },
+  "devDependencies": { "axe-core": "^4.10.0", "playwright": "^1.50.0" }
+}

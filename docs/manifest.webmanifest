@@ -1,0 +1,13 @@
+{
+  "name": "Arya Samaj Mississauga",
+  "short_name": "Arya Samaj",
+  "description": "Book a hawan or the hall, join an event and read the mantras.",
+  "id": "./", "start_url": "./", "scope": "./",
+  "display": "standalone", "orientation": "portrait",
+  "background_color": "#8a1028", "theme_color": "#8a1028",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
