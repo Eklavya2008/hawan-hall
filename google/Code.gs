@@ -1,9 +1,9 @@
 /**
- * Arya Samaj Mississauga booking app. Everything is stored in this spreadsheet.
+ * Hawan & Hall booking app. Everything is stored in this spreadsheet.
  * @OnlyCurrentDoc
  */
-const HEAD = ['Booking no.', 'Booked on', 'Type', 'Details', 'Date', 'Time', 'Place', 'Name', 'Phone', 'Email', 'Address', 'Priest preference', 'People', 'Family members', 'Newsletter', 'Event updates', 'Donation received', 'Priest assigned', 'Status', 'Emails sent', 'Key', 'Payment done pressed', 'Member key', 'Amount received', 'Paid on'];
-const VERSION = '9', LONG = 120; // LONG = minutes a booking takes
+const HEAD = ['Booking no.', 'Booked on', 'Type', 'Details', 'Date', 'Time', 'Place', 'Name', 'Phone', 'Email', 'Address', 'Priest preference', 'People', 'Family members', 'Newsletter', 'Event updates', 'Donation received', 'Priest assigned', 'Status', 'Emails sent', 'Key', 'Payment done pressed', 'Member key', 'Amount received', 'Paid on', 'People came'];
+const VERSION = '11', LONG = 120; // LONG = minutes a booking takes
 const RITES = ['General hawan', 'Garbhadhan', 'Punsavan', 'Simantonnayan', 'Jatakarma', 'Namkaran', 'Nishkraman', 'Annaprashan', 'Chudakarma (Mundan)', 'Karnavedh', 'Upanayan', 'Vedarambh', 'Samavartan', 'Vivah', 'Vanaprasth', 'Sanyas', 'Antyeshti'];
 const OCCASIONS = ['Birthday', 'Engagement', 'Anniversary', 'Prayer meeting', 'Community gathering', 'Other function'];
 const EMAIL = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
@@ -14,7 +14,7 @@ function setup() {
   if (props.getProperty('setup') === VERSION) return; // already done, so running it again (by anyone) changes nothing
   const ss = SpreadsheetApp.getActive();
   ss.setSpreadsheetTimeZone('America/Toronto');
-  if (ss.getName() === 'Untitled spreadsheet') ss.rename('Arya Samaj Mississauga Bookings');
+  if (ss.getName() === 'Untitled spreadsheet') ss.rename('Hawan & Hall Bookings');
   let s = ss.getSheetByName('Bookings');
   if (!s) {
     s = ss.insertSheet('Bookings', 0);
@@ -30,14 +30,14 @@ function setup() {
     s = ss.insertSheet('Events');
     title_(s, ['Event', 'Date', 'Time', 'Details']);
     s.getRange('B2:B').setNumberFormat('ddd, mmm d, yyyy'); s.getRange('C2:C').setNumberFormat('@');
-    s.getRange('A2:D2').setValues([['Geet & Sangeet Sandhya', new Date(2026, 11, 26, 12), '4:00 PM', 'An evening of songs and music']]);
+    s.getRange('A2:D2').setValues([['Evening of Music', new Date(Date.now() + 14 * 864e5), '4:00 PM', 'Songs and music for the whole family']]);
     s.setColumnWidth(1, 240).setColumnWidth(2, 150).setColumnWidth(4, 320);
   }
   if (!ss.getSheetByName('Closed times')) {
     s = ss.insertSheet('Closed times');
     title_(s, ['Day or date', 'Time (blank = all day)', 'Reason']);
     s.getRange('A2:C').setNumberFormat('@');
-    s.getRange('A2:C3').setValues([['Sunday', '1:00 PM', 'Hawan & Satsang'], ['Thursday', '1:00 PM', 'Seniors Club']]);
+    s.getRange('A2:C3').setValues([['Sunday', '1:00 PM', 'Weekly class'], ['Thursday', '1:00 PM', 'Cleaning']]);
     s.setColumnWidth(1, 160).setColumnWidth(2, 180).setColumnWidth(3, 240);
     s.getRange('A1').setNote('A weekday such as Sunday closes that time every week. A date such as 2027-01-15 closes one day.');
   }
@@ -52,16 +52,18 @@ function setup() {
   s.getRange('A2:C').setNumberFormat('@');
   s.setColumnWidth(1, 160).setColumnWidth(2, 320).setColumnWidth(3, 620);
   const have = rows_('Settings').map(r => r[0]);
-  [['Test mode', 'ON', 'ON = every email goes only to the test email below. TESTERS = people who try the app get their own emails, marked as a test. OFF = real bookings.'],
+  [['App name', 'Hawan & Hall', 'The name people see in the app and in every email.'],
+   ['Address', '', 'Where the hall is. Shown in the app, the emails and calendar invites. Blank = not shown.'],
+   ['Test mode', 'ON', 'ON = every email goes only to the test email below. TESTERS = people who try the app get their own emails, marked as a test. OFF = real bookings.'],
    ['Test email', '', 'Type your own email here. It receives every email while test mode is on.'],
    ['Contact phone', '', 'Phone shown in the app and the emails.'],
    ['Contact email', '', 'Email shown in the app and the emails, for questions.'],
    ['Approval email', '', 'The person who confirms bookings. They get one email per booking, with a confirm button.'],
    ['Booking times', '9:00 AM, 11:00 AM, 1:00 PM, 4:00 PM', 'Times people can choose, separated by commas.'],
    ['Donation amount', '250', 'Dollars.'],
-   ['Hall capacity', '', 'Most people allowed for bookings at the mandir. Blank = no limit.'],
+   ['Hall capacity', '', 'Most people allowed for bookings at the hall. Blank = no limit.'],
    ['Book ahead (months)', '12', 'How far ahead people can book.'],
-   ['Interac email', '', 'Where donations are sent. Leave blank until the mandir confirms it.'],
+   ['Interac email', '', 'Where donations are sent. Leave blank to show only the Payment done button.'],
    ['Member code', newCode_(6), 'People type this once before their first booking. Change it any time; everyone is then asked again. Blank = no code needed.'],
    ['Admin code', newCode_(12), 'Opens the admin page in the app: donations and bookings. Keep it private. At least 8 letters or numbers. Changing it signs every admin out. Blank = off.'],
    ['Picture address', '', 'Optional. The web folder with the email pictures, such as https://name.github.io/app/img/. Blank = the usual pictures.']
@@ -139,7 +141,7 @@ function title_(s, h) {
 function doGet(e) {
   if (e && e.parameter && e.parameter.a) return reviewPage_(String(e.parameter.a), String(e.parameter.k || ''));
   if (e && e.parameter && e.parameter.p) return payPage_(String(e.parameter.p), String(e.parameter.k || ''));
-  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Arya Samaj Mississauga').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle(shop_().name).addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 const rows_ = n => { const s = SpreadsheetApp.getActive().getSheetByName(n), l = s.getLastRow(); return l < 2 ? [] : s.getRange(2, 1, l - 1, s.getLastColumn()).getValues(); };
@@ -173,6 +175,7 @@ function clash_(data, date, time) {
 
 function settings_() { const o = {}; rows_('Settings').forEach(r => o[r[0]] = String(r[1]).trim()); return o; }
 const trial_ = set => /^TESTERS?$/i.test(String(set['Test mode'] || '').trim()); // friends and family trying it out: they get their own emails
+const shop_ = set => { set = set || settings_(); return { name: set['App name'] || 'Hawan & Hall', addr: set['Address'] || '' }; };
 const testing_ = set => String(set['Test mode'] || '').toUpperCase() !== 'OFF';
 
 /** What the app may show to anyone: no names or contact details. */
@@ -194,6 +197,8 @@ function data_() {
     phone: set['Contact phone'] || '',
     email: set['Contact email'] || '',
     gate: !!codes_(set).member,
+    brand: shop_(set).name,
+    addr: shop_(set).addr,
     cap: Math.floor(+set['Hall capacity']) || 0,
     months: Math.min(36, Math.floor(+set['Book ahead (months)']) || 12),
     events: rows_('Events').filter(r => r[0] && r[1]).map(r => ({ name: String(r[0]).trim(), date: day_(r[1]), time: time_(r[2]), about: String(r[3] || '') }))
@@ -213,10 +218,10 @@ function getStatus(list) {
   return out;
 }
 const mine_ = (rows, id, email) => rows.find(r => r[0] && r[0] === String(id).trim().toUpperCase() && String(r[9]).toLowerCase() === String(email).trim().toLowerCase());
-const card_ = r => ({ id: r[0], kind: r[2], title: String(r[3]), date: day_(r[4]), time: time_(r[5]), place: String(r[6]), people: r[12], said: !!r[21],
-  status: r[18] === 'Confirmed' ? 'Confirmed' + (r[17] ? ', with ' + r[17] : '') : r[18] === 'Requested' ? 'Waiting for the mandir to confirm' : r[18] === 'Awaiting payment' ? 'Approved, payment needed' : r[18] === 'Payment to check' ? 'Payment being checked' : String(r[18]) });
+const card_ = r => ({ id: r[0], kind: r[2], title: String(r[3]), date: day_(r[4]), time: time_(r[5]), place: String(r[6]), people: r[12], said: !!r[21], tk: r[2] === 'Event' && r[18] === 'Confirmed' ? ticket_(r[0]) : '', came: +r[25] || 0,
+  status: r[18] === 'Confirmed' ? (r[2] === 'Event' ? 'Registered' : 'Confirmed') + (r[17] ? ', with ' + r[17] : '') : r[18] === 'Requested' ? 'Waiting to be confirmed' : r[18] === 'Awaiting payment' ? 'Approved, payment needed' : r[18] === 'Payment to check' ? 'Payment being checked' : String(r[18]) });
 
-/** "Payment done", pressed by the member in the app or from their email. It only asks the mandir to check; it confirms nothing. */
+/** "Payment done", pressed by the member in the app or from their email. It only asks the approver to check; it confirms nothing. */
 function donationSent(id, email) { const rows = rows_('Bookings'); return paid_(rows, mine_(rows, id, email)); }
 function paymentDone(id, key) { const rows = rows_('Bookings'); return paid_(rows, rows.find(r => r[0] === String(id) && String(key).length > 20 && r[22] === key)); }
 function paid_(rows, r) {
@@ -239,7 +244,7 @@ function book(b) {
   if (!mayBook_(b && b.m, settings_())) return { ok: false, needCode: true, msg: 'Please enter the member code to book.' };
   const res = save_(b || {});
   if (res.row) {
-    send_(res.row, 'notice');
+    send_(res.row, b.kind === 'event' ? 'confirmed' : 'notice'); // an event registration gets its ticket straight away
     // If an earlier notice could not be sent (for example, the daily email limit), try it again now.
     const today = now_('yyyy-MM-dd');
     rows_('Bookings').map((r, i) => [r, i + 2]).filter(x => x[0][0] && day_(x[0][4]) >= today && x[1] !== res.row).map(x => [x[1], { Requested: 'notice', 'Awaiting payment': 'pay', 'Payment to check': 'check', Confirmed: 'confirmed' }[x[0][18]], String(x[0][19]).split(', ')]).filter(x => x[1] && x[2].indexOf(x[1]) < 0).slice(0, 3).forEach(x => send_(x[0], x[1]));
@@ -250,7 +255,7 @@ function book(b) {
 
 function save_(b) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return { ok: false, msg: 'The mandir is busy right now. Please try again.' };
+  if (!lock.tryLock(20000)) return { ok: false, msg: 'We are very busy right now. Please try again.' };
   try {
     const cache = CacheService.getScriptCache(), rid = /^[\w-]{8,40}$/.test(b.rid || '') ? 'rid-' + b.rid : '', rows = rows_('Bookings');
     const before = rid && cache.get(rid);
@@ -259,10 +264,10 @@ function save_(b) {
     const data = data_(), no = (m, step) => ({ ok: false, msg: m, step: step, data: data }), kind = { hawan: 'Hawan', hall: 'Hall', event: 'Event' }[b.kind];
     const email = t(b.email), phone = t(b.phone, 25), digits = phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''), people = +b.people, family = +b.family, today = now_('yyyy-MM-dd');
     if (!kind) return no('Please start the booking again.');
-    if (!t(b.name) || !EMAIL.test(email) || digits.length !== 10 || !t(b.street) || !t(b.city) || !t(b.postal)) return no('Some of your details are missing. Please check them.', 'you');
+    if (!t(b.name) || !EMAIL.test(email) || digits.length !== 10 || (kind !== 'Event' && (!t(b.street) || !t(b.city) || !t(b.postal)))) return no('Some of your details are missing. Please check them.', 'you');
     if (!Number.isInteger(people) || !Number.isInteger(family) || people < 1 || people > 999 || family < 1 || family > people) return no('Please check the number of people.', 'who');
     const home = kind === 'Hawan' && b.place === 'home';
-    if (data.cap && !home && people > data.cap) return no('The mandir can hold up to ' + data.cap + ' people.', 'who');
+    if (data.cap && !home && people > data.cap) return no('We can hold up to ' + data.cap + ' people.', 'who');
     let date = String(b.date), time = String(b.time), what;
     const live = rows.filter(r => r[0] && ['Cancelled', 'Declined'].indexOf(r[18]) < 0 && day_(r[4]) >= today);
     const same = r => String(r[9]).toLowerCase() === email.toLowerCase() || String(r[8]).replace(/\D/g, '').slice(-10) === digits;
@@ -279,15 +284,15 @@ function save_(b) {
       if (!real || date <= today || date > Utilities.formatDate(last, 'America/Toronto', 'yyyy-MM-dd') || data.slots.indexOf(time) < 0) return no('Please choose another date and time.', 'date');
       if (clash_(data, date, time)) return no('Someone just booked that time. Please choose another.', 'date');
     }
-    if (live.filter(r => r[18] !== 'Confirmed' && same(r)).length >= 3) return no('You already have 3 bookings waiting to be confirmed. Please call the mandir to make another.');
-    const dayKey = 'n-' + today, n = +(cache.get(dayKey) || 0);
-    if (n >= 40) return no('Online booking is very busy today. Please call the mandir.');
-    const addr = t([b.street, b.city, String(b.postal).toUpperCase()].map(x => t(x)).join(', '), 250), pref = ['Male', 'Female'].indexOf(b.pref) < 0 ? 'No preference' : b.pref;
+    if (live.filter(r => r[18] !== 'Confirmed' && same(r)).length >= 3) return no('You already have 3 bookings waiting to be confirmed. Please call us to make another.');
+    const dayKey = (kind === 'Event' ? 'e-' : 'n-') + today, n = +(cache.get(dayKey) || 0);
+    if (n >= (kind === 'Event' ? 300 : 40)) return no('Online booking is very busy today. Please call us.');
+    const addr = kind === 'Event' ? '' : t([b.street, b.city, String(b.postal).toUpperCase()].map(x => t(x)).join(', '), 250), pref = ['Male', 'Female'].indexOf(b.pref) < 0 ? 'No preference' : b.pref;
     const props = PropertiesService.getScriptProperties(), s = SpreadsheetApp.getActive().getSheetByName('Bookings');
-    const next = Math.max(1000, +props.getProperty('last') || 0, rows.reduce((m, r) => Math.max(m, +String(r[0]).replace(/\D/g, '') || 0), 0)) + 1, id = 'ASM-' + next;
+    const next = Math.max(1000, +props.getProperty('last') || 0, rows.reduce((m, r) => Math.max(m, +String(r[0]).replace(/\D/g, '') || 0), 0)) + 1, id = 'HH-' + next;
     const ymd = date.split('-').map(Number), row = s.getLastRow() + 1;
     if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 100);
-    s.getRange(row, 1, 1, HEAD.length).setValues([[id, new Date(), kind, t(what), new Date(ymd[0], ymd[1] - 1, ymd[2], 12), time, home ? 'At home: ' + (t(b.haddr, 160).replace(/^'/, '') || addr) : 'At the mandir', t(b.name), phone, email, addr, kind === 'Hawan' ? pref + (t(b.priest) ? ': ' + t(b.priest, 80).replace(/^'/, '') : '') : '', people, family, b.news === true ? 'Yes' : 'No', b.upd === true ? 'Yes' : 'No', false, '', 'Requested', '', Utilities.getUuid(), '', Utilities.getUuid(), '', '']]);
+    s.getRange(row, 1, 1, HEAD.length).setValues([[id, new Date(), kind, t(what), new Date(ymd[0], ymd[1] - 1, ymd[2], 12), time, home ? 'At home: ' + (t(b.haddr, 160).replace(/^'/, '') || addr) : 'At our hall', t(b.name), phone, email, addr, kind === 'Hawan' ? pref + (t(b.priest) ? ': ' + t(b.priest, 80).replace(/^'/, '') : '') : '', people, family, b.news === true ? 'Yes' : 'No', b.upd === true ? 'Yes' : 'No', false, '', kind === 'Event' ? 'Confirmed' : 'Requested', '', Utilities.getUuid(), '', Utilities.getUuid(), '', '', '']]);
     s.getRange(row, 17).insertCheckboxes();
     SpreadsheetApp.flush();
     changed_();
@@ -306,19 +311,20 @@ function send_(row, key) {
     const s = SpreadsheetApp.getActive().getSheetByName('Bookings'), r = s.getRange(row, 1, 1, HEAD.length).getValues()[0], done = String(r[19]).split(', ').filter(String);
     if (!r[0] || done.indexOf(key) >= 0) return false;
     const set = settings_(), m = message_(r, key, set);
-    if (!deliver_(key === 'notice' || key === 'check' ? (EMAIL.test(set['Approval email'] || '') ? set['Approval email'] : set['Contact email']) : String(r[9]), m[0], m[1], set, key === 'confirmed' ? ics_(r) : key === 'cancelled' && done.indexOf('confirmed') >= 0 ? ics_(r, true) : null)) return false;
+    if (!deliver_(key === 'notice' || key === 'check' ? (EMAIL.test(set['Approval email'] || '') ? set['Approval email'] : set['Contact email']) : String(r[9]), m[0], m[1], set, key === 'confirmed' ? ics_(r) : key === 'cancelled' && done.indexOf('confirmed') >= 0 ? ics_(r, true) : null, key === 'confirmed' && r[2] === 'Event' ? ticketPng_(ticket_(r[0])) : null)) return false;
     s.getRange(row, 20).setValue(done.concat(key).join(', '));
     return true;
   } catch (e) { console.error('Email ' + key + ' failed: ' + e); return false; }
 }
 
-function deliver_(to, subject, body, set, invite) {
+function deliver_(to, subject, body, set, invite, ticket) {
   const test = testing_(set), intended = to;
   if (test && !trial_(set)) to = set['Test email'];
   if (!EMAIL.test(String(to || ''))) return false;
-  const mail = { to: to, name: 'Arya Samaj Mississauga', subject: (test ? '[TEST] ' : '') + subject, htmlBody:
-    body.replace('<!--test-->', () => test ? '<tr><td style="background:#fff6dc;padding:10px 20px;font:14px/1.5 Arial,sans-serif;color:#4a1c22;word-break:break-word">' + (trial_(set) ? 'This is a test booking. Please do not send any money.' : 'Test mode. In the real app this would go to ' + h_(intended || 'the mandir') + '.') + '</td></tr>' : '') };
+  const mail = { to: to, name: shop_(set).name, subject: (test ? '[TEST] ' : '') + subject, htmlBody:
+    body.replace('<!--test-->', () => test ? '<tr><td style="background:#fff6dc;padding:10px 20px;font:14px/1.5 Arial,sans-serif;color:#4a1c22;word-break:break-word">' + (trial_(set) ? 'This is a test booking. Please do not send any money.' : 'Test mode. In the real app this would go to ' + h_(intended || 'the member') + '.') + '</td></tr>' : '') };
   if (invite) mail.attachments = [invite];
+  if (ticket) mail.inlineImages = { ticket: ticket };
   MailApp.sendEmail(mail);
   return true;
 }
@@ -327,7 +333,7 @@ const h_ = v => String(v == null ? '' : v).replace(/^'/, '').replace(/[&<>"]/g, 
 
 /* The one layout every email uses. Last rites get the same layout in quiet colours with a single lamp. */
 // Pictures in the emails. The Settings tab can point to another folder (Picture address).
-const PICTURES = 'https://eklavya2008.github.io/arya-samaj-app/img/';
+const PICTURES = 'https://eklavya2008.github.io/hawan-hall/img/';
 const FILE = { light: 'light.gif', fire: 'fire.gif', lit: 'lit.jpg', strip: 'strip.jpg', flower: 'flower.png', calm: 'calm.jpg' };
 let picBase = '';
 const pic_ = k => (picBase || PICTURES) + FILE[k];
@@ -346,7 +352,7 @@ function layout_(c, title, peek, body, set) {
   return '<div style="display:none;max-height:0;overflow:hidden">' + peek + '</div>' + TABLE + 'width="100%" style="background:' + c.page + '"><tr><td align="center">' + TABLE + 'width="600" style="width:100%;max-width:600px;background:' + c.paper + '"><!--test-->' + hero + strip +
     '<tr><td align="center" style="background:' + c.band + ';padding:20px 24px 26px"><p style="margin:0 0 4px;font:20px/1.4 ' + SERIF + ';color:' + c.gold + '">' + c.hi + '</p><p style="margin:0;font:bold 30px/1.2 ' + SERIF + ';color:#ffffff">' + title + '</p></td></tr>' +
     '<tr><td style="padding:28px 26px 10px">' + body + '</td></tr>' + strip +
-    '<tr><td align="center" style="background:' + c.band + ';padding:24px 24px 28px"><p style="margin:0 0 6px;font:bold 22px/1.4 ' + SERIF + ';color:' + c.gold + '">\u0915\u0943\u0923\u094d\u0935\u0928\u094d\u0924\u094b \u0935\u093f\u0936\u094d\u0935\u092e\u093e\u0930\u094d\u092f\u092e\u094d</p><p style="margin:0 0 14px;font:italic 15px/1.5 ' + SERIF + ';color:' + c.soft + '">Make the world noble</p><p style="margin:0;font:14px/1.7 ' + SANS + ';color:' + c.soft + '">Arya Samaj Mississauga<br>405 Watline Ave, Mississauga, ON L4Z 1P3<br>' + h_(set['Contact phone']) + '<br><a href="mailto:' + h_(set['Contact email']) + '" style="color:' + c.soft + '">' + h_(set['Contact email']) + '</a></p></td></tr></table></td></tr></table>';
+    '<tr><td align="center" style="background:' + c.band + ';padding:24px 24px 28px"><p style="margin:0 0 6px;font:bold 22px/1.4 ' + SERIF + ';color:' + c.gold + '">\u0938\u0930\u094d\u0935\u0947 \u092d\u0935\u0928\u094d\u0924\u0941 \u0938\u0941\u0916\u093f\u0928\u0903</p><p style="margin:0 0 14px;font:italic 15px/1.5 ' + SERIF + ';color:' + c.soft + '">May everyone be happy</p><p style="margin:0;font:14px/1.7 ' + SANS + ';color:' + c.soft + '">' + h_(shop_(set).name) + '<br>' + (shop_(set).addr ? h_(shop_(set).addr) + '<br>' : '') + '' + h_(set['Contact phone']) + '<br><a href="mailto:' + h_(set['Contact email']) + '" style="color:' + c.soft + '">' + h_(set['Contact email']) + '</a></p></td></tr></table></td></tr></table>';
 }
 
 function message_(r, key, set) {
@@ -361,19 +367,22 @@ function message_(r, key, set) {
   const day = r[4] instanceof Date ? Utilities.formatDate(r[4], 'America/Toronto', 'EEEE, MMMM d, yyyy') : h_(r[4]), fee = '$' + h_((set['Donation amount'] || '').replace(/[^\d.]/g, '') || '250');
   const info = [[{ Hawan: 'Ceremony', Hall: 'Hall booking', Event: 'Event' }[r[2]] || 'Booking', what], ['Date', day], ['Time', h_(time_(r[5]))], ['Place', h_(r[6])], ['Booking', h_(r[0])]], sum = card(info);
   const hi = p((c.calm ? '' : 'Namaste ') + h_(who.split(' ')[0]) + ' ji,'), sorry = c.calm ? p('We are sorry for your loss. We are here to help you and your family.') : '';
-  const bye = p('Questions? Call <b>' + h_(set['Contact phone']) + '</b> or email <b>' + h_(set['Contact email']) + '</b>.') + p((c.calm ? 'With our prayers' : 'With blessings') + ',<br><b>Arya Samaj Mississauga</b>');
+  const bye = p('Questions? Call <b>' + h_(set['Contact phone']) + '</b> or email <b>' + h_(set['Contact email']) + '</b>.') + p((c.calm ? 'With our prayers' : 'With blessings') + ',<br><b>' + h_(shop_(set).name) + '</b>');
   const prep = r[2] !== 'Hawan' || c.calm ? '' : (String(r[6]).indexOf('At home') === 0
     ? head('Please arrange at home') + li(['Bed sheets', 'Bowls (katori), 4 to 6', 'Spoons, 4 to 6', 'Lota', 'Jyoti', 'Thali with 1 fruit, 4 coins, a coconut, rice and flowers'])
-    : head('Please bring to the mandir') + li(['Prasad', 'Ghee'])) + head('What will happen') + p('A yajna with special ahutis will be performed.');
-  const pay = TABLE + 'width="100%" style="background:' + c.pay + ';border:' + c.payEdge + ';border-radius:12px;margin:22px 0"><tr><td align="center" style="padding:20px"><p style="margin:0;font:15px ' + SANS + ';color:' + c.label + '">Interac e-Transfer</p><p style="margin:4px 0 10px;font:bold 46px/1.1 ' + SERIF + ';color:' + c.head + '">' + fee + '</p><p style="margin:0;font:16px/1.7 ' + SANS + ';color:' + c.text + ';word-break:break-word">Send to <b>' + (set['Interac email'] ? h_(set['Interac email']) : 'the mandir\u2019s Interac email (to be added)') + '</b><br>Message <b>' + h_(r[0]) + '</b><br>Send from ' + h_(r[9]) + '</p></td></tr></table>';
+    : head('Please bring with you') + li(['Prasad', 'Ghee'])) + head('What will happen') + p('A yajna with special ahutis will be performed.');
+  const pay = TABLE + 'width="100%" style="background:' + c.pay + ';border:' + c.payEdge + ';border-radius:12px;margin:22px 0"><tr><td align="center" style="padding:20px"><p style="margin:0;font:15px ' + SANS + ';color:' + c.label + '">Interac e-Transfer</p><p style="margin:4px 0 10px;font:bold 46px/1.1 ' + SERIF + ';color:' + c.head + '">' + fee + '</p><p style="margin:0;font:16px/1.7 ' + SANS + ';color:' + c.text + ';word-break:break-word">Send to <b>' + (h_(set['Interac email'])) + '</b><br>Message <b>' + h_(r[0]) + '</b><br>Send from ' + h_(r[9]) + '</p></td></tr></table>';
+  // Until an Interac email is in the Settings tab, nobody is shown payment details, only the button.
+  const ready = EMAIL.test(set['Interac email'] || ''), event = r[2] === 'Event', n = +r[12] || 1;
+  const pass = TABLE + 'width="100%" style="background:#ffffff;border:' + c.edge + ';border-radius:12px;margin:22px 0"><tr><td align="center" style="padding:22px 20px"><p style="margin:0 0 4px;font:bold 22px/1.3 ' + SERIF + ';color:' + c.head + '">Your ticket</p><p style="margin:0 0 12px;font:16px/1.4 ' + SANS + ';color:' + c.text + '">For ' + n + (n === 1 ? ' person' : ' people') + '</p><img src="cid:ticket" width="240" height="240" alt="Ticket ' + (event ? ticket_(r[0]) : '') + '" style="display:block;width:240px;height:240px;border:0"><p style="margin:10px 0 0;font:15px/1.4 ' + SANS + ';color:' + c.label + '">' + (event ? ticket_(r[0]) : '') + '</p></td></tr></table>';
   // subject, heading, inbox preview line, body
   const m = {
     notice: () => ['Please confirm: ' + plain + ', ' + who, 'New booking to confirm', full + ', ' + day, p('A new booking needs your confirmation.') + card(info.concat([['Name', full], ['Phone', h_(r[8])], ['Email', h_(r[9])], ['People', h_(r[12])]], r[11] ? [['Priest preference', h_(r[11])]] : [])) + btn(reviewUrl_(r), 'Review and confirm') + p('This time is held for them until you decide. Once you confirm, they are emailed how to pay.')],
-    pay: () => ['Please complete your payment: ' + plain, 'Your booking is approved', 'Please send your ' + fee + ' donation to complete it.', hi + sorry + p('The mandir has approved your booking. One last step: please send your ' + fee + ' donation.') + pay + (testing_(set) ? mid('<b>This is a test. Please do not send any money.</b>') : '') + mid('After you have sent it, press this button so the mandir knows to check.') + btn(payUrl_(r), 'Payment done') + sum + p('Your booking is final once the mandir has received your payment. We will email you then.') + bye],
-    check: () => ['Check payment: ' + plain + ', ' + who, 'Has the payment arrived?', full + ' says they have sent ' + fee + '.', p('<b>' + full + '</b> says they have sent the ' + fee + ' donation. Please check that it has arrived.') + p('Look for an Interac e-Transfer of <b>' + fee + '</b> from ' + h_(r[9]) + ' with the message <b>' + h_(r[0]) + '</b>.') + btn(reviewUrl_(r), 'Payment received, or cancel') + sum + p('Not there yet? You can wait and open this same email again later.')],
-    confirmed: () => ['Booking confirmed: ' + plain, 'Your booking is confirmed', day + ', ' + h_(time_(r[5])), hi + sorry + p('Your ' + money_s(r[23], fee) + ' donation has arrived, thank you. Your booking is now final.') + card(info.concat(r[17] ? [['Priest', h_(r[17])]] : [])) + btn(gcal_(r), 'Add to Google Calendar') + p('Using another calendar? Open the attached invite. It also sets reminders for a week before, the day before and that morning.', 'text-align:center;font-size:15px;') + prep + '<div style="height:12px"></div>' + bye + p('This confirms your payment. It is not an official donation receipt for income tax.', 'font-size:13px;color:' + c.small + ';')],
+    pay: () => ['Please complete your payment: ' + plain, 'Your booking is approved', ready ? 'Please send your ' + fee + ' donation to complete it.' : 'One last step is left.', hi + sorry + (ready ? p('Your booking is approved. One last step: please send your ' + fee + ' donation.') + pay : p('Your booking is approved. One last step is left: the payment.')) + (testing_(set) && ready ? mid('<b>This is a test. Please do not send any money.</b>') : '') + mid(ready ? 'After you have sent it, press this button so we know to check.' : 'Payment details will be added here soon. For now, press this button to continue.') + btn(payUrl_(r), 'Payment done') + sum + p('Your booking is final once we have received your payment. We will email you then.') + bye],
+    check: () => ['Check payment: ' + plain + ', ' + who, 'Has the payment arrived?', full + (ready ? ' says they have sent ' + fee + '.' : ' pressed Payment done.'), (ready ? p('<b>' + full + '</b> says they have sent the ' + fee + ' donation. Please check that it has arrived.') + p('Look for an Interac e-Transfer of <b>' + fee + '</b> from ' + h_(r[9]) + ' with the message <b>' + h_(r[0]) + '</b>.') : p('<b>' + full + '</b> pressed Payment done. Open the booking to confirm it.')) + btn(reviewUrl_(r), 'Payment received, or cancel') + sum + p('Not there yet? You can wait and open this same email again later.')],
+    confirmed: () => event ? ['Your ticket: ' + plain, 'You are registered', 'Show the code in this email at the door.', hi + p('You are registered for <b>' + what + '</b>. Please show this code at the door, on your phone or printed.') + pass + sum + btn(gcal_(r), 'Add to Google Calendar') + p('Coming with fewer people, or not able to come? Please let us know.') + bye] : ['Booking confirmed: ' + plain, 'Your booking is confirmed', day + ', ' + h_(time_(r[5])), hi + sorry + p('Your ' + money_s(r[23], fee) + ' donation has arrived, thank you. Your booking is now final.') + card(info.concat(r[17] ? [['Priest', h_(r[17])]] : [])) + btn(gcal_(r), 'Add to Google Calendar') + p('Using another calendar? Open the attached invite. It also sets reminders for a week before, the day before and that morning.', 'text-align:center;font-size:15px;') + prep + '<div style="height:12px"></div>' + bye + p('This confirms your payment. It is not an official donation receipt for income tax.', 'font-size:13px;color:' + c.small + ';')],
     declined: () => ['About your booking request: ' + plain, 'About your booking request', 'We are unable to confirm this booking.', hi + sorry + p('We are sorry, but we are unable to confirm this booking.') + sum + p('Please contact us if you have sent your donation or would like another date.') + bye],
-    cancelled: () => ['Booking cancelled: ' + plain, 'Your booking is cancelled', day + ', ' + h_(time_(r[5])), hi + p('This booking has been cancelled.') + sum + p('Please contact us with any questions about your donation.') + bye]
+    cancelled: () => ['Booking cancelled: ' + plain, 'Your booking is cancelled', day + ', ' + h_(time_(r[5])), hi + p(event ? 'Your registration has been cancelled, and the ticket no longer works.' : 'This booking has been cancelled.') + sum + (event ? '' : p('Please contact us with any questions about your donation.')) + bye]
   }[key]();
   return [m[0], layout_(c, m[1], m[2], m[3], set)];
 }
@@ -381,8 +390,8 @@ function message_(r, key, set) {
 /* ---------- Calendar ---------- */
 
 function span_(r) { const a = Utilities.parseDate(day_(r[4]) + ' ' + (time_(r[5]) || '9:00 AM'), 'America/Toronto', 'yyyy-MM-dd h:mm a'); return [a, new Date(a.getTime() + LONG * 60000)].map(d => Utilities.formatDate(d, 'UTC', "yyyyMMdd'T'HHmmss'Z'")); }
-const place_ = r => String(r[6]).indexOf('At home: ') === 0 ? String(r[6]).slice(9) : 'Arya Samaj Mississauga, 405 Watline Ave, Mississauga, ON L4Z 1P3';
-const name_ = r => r[3] + ' (' + (r[2] === 'Event' ? 'event' : r[2] === 'Hall' ? 'hall booking' : 'hawan') + '), Arya Samaj Mississauga';
+const place_ = r => String(r[6]).indexOf('At home: ') === 0 ? String(r[6]).slice(9) : (shop_().addr || shop_().name);
+const name_ = r => r[3] + ' (' + (r[2] === 'Event' ? 'event' : r[2] === 'Hall' ? 'hall booking' : 'hawan') + '), ' + shop_().name;
 
 function gcal_(r) {
   return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(name_(r)) + '&dates=' + span_(r).join('/') + '&location=' + encodeURIComponent(place_(r)) + '&details=' + encodeURIComponent('Booking number ' + r[0]);
@@ -391,7 +400,7 @@ function gcal_(r) {
 function ics_(r, cancel) {
   const t = v => String(v).replace(/\\/g, '\\\\').replace(/[,;]/g, '\\$&').replace(/\r?\n/g, ' '), d = span_(r);
   const alarm = x => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + t(name_(r)), 'TRIGGER:-' + x, 'END:VALARM'];
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Arya Samaj Mississauga//Bookings//EN', 'METHOD:' + (cancel ? 'CANCEL' : 'PUBLISH'), 'BEGIN:VEVENT', 'UID:' + r[0] + '-' + String(r[20]).slice(0, 8) + '@aryasamajmississauga', 'SEQUENCE:' + (cancel ? 1 : 0), 'DTSTAMP:' + Utilities.formatDate(new Date(), 'UTC', "yyyyMMdd'T'HHmmss'Z'"), 'DTSTART:' + d[0], 'DTEND:' + d[1], 'SUMMARY:' + t(name_(r)), 'LOCATION:' + t(place_(r)), 'DESCRIPTION:' + t('Booking number ' + r[0]), 'STATUS:' + (cancel ? 'CANCELLED' : 'CONFIRMED')]
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hawan Hall//Bookings//EN', 'METHOD:' + (cancel ? 'CANCEL' : 'PUBLISH'), 'BEGIN:VEVENT', 'UID:' + r[0] + '-' + String(r[20]).slice(0, 8) + '@hawanhall', 'SEQUENCE:' + (cancel ? 1 : 0), 'DTSTAMP:' + Utilities.formatDate(new Date(), 'UTC', "yyyyMMdd'T'HHmmss'Z'"), 'DTSTART:' + d[0], 'DTEND:' + d[1], 'SUMMARY:' + t(name_(r)), 'LOCATION:' + t(place_(r)), 'DESCRIPTION:' + t('Booking number ' + r[0]), 'STATUS:' + (cancel ? 'CANCELLED' : 'CONFIRMED')]
     .concat(cancel ? [] : [].concat(alarm('P7D'), alarm('P1D'), alarm('PT3H')), ['END:VEVENT', 'END:VCALENDAR']);
   const fold = l => { let o = ''; while (l.length > 70) { o += l.slice(0, 70) + '\r\n '; l = l.slice(70); } return o + l; };
   return Utilities.newBlob(lines.map(fold).join('\r\n') + '\r\n', 'text/calendar', 'booking.ics');
@@ -419,7 +428,7 @@ function decide(id, key, action, priest, amount) {
     const now = f.r[18], due = ['Awaiting payment', 'Payment to check'], act = { approve: [['Requested'], 'Awaiting payment', 'pay'], decline: [['Requested'], 'Declined', 'declined'], received: [due, 'Confirmed', 'confirmed'], cancel: [due.concat('Confirmed'), 'Cancelled', 'cancelled'], refunded: [f.r[16] === true ? ['Cancelled'] : [], 'Cancelled', ''] }[action];
     if (!act || act[0].indexOf(now) < 0) return { ok: false, msg: 'Nothing changed. This booking is now: ' + String(now).toLowerCase() + '. Please open the email again.' };
     const set = settings_();
-    if (action === 'approve' && !testing_(set) && !EMAIL.test(set['Interac email'] || '')) return { ok: false, msg: 'Please add the mandir\u2019s Interac email in the Settings tab of the sheet first, so they know where to pay.' };
+    if (action === 'approve' && !testing_(set) && !EMAIL.test(set['Interac email'] || '')) return { ok: false, msg: 'Please add your Interac email in the Settings tab of the sheet first, so they know where to pay.' };
     const paid = amount === undefined || amount === null || amount === '' ? +(set['Donation amount'] || '').replace(/[^\d.]/g, '') || 250 : Number(String(amount).replace(/[$,\s]/g, ''));
     if (action === 'received' && !(paid > 0 && paid <= 100000)) return { ok: false, msg: 'Please check the amount received.' };
     const s = SpreadsheetApp.getActive().getSheetByName('Bookings'), p = String(priest || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 80);
@@ -446,12 +455,12 @@ function reviewPage_(id, key) {
   if (!f) return page_('Confirm booking', '<h1>This link is not valid</h1><p>Please open the latest email for this booking.</p>', set);
   const r = f.r, st = r[18], due = st === 'Awaiting payment' || st === 'Payment to check', on = day_(r[4]);
   const other = r[2] === 'Event' ? '' : clash_(Object.assign(data_(), { taken: rows_('Bookings').filter(x => x[0] !== r[0] && x[4] && x[2] !== 'Event' && ['Cancelled', 'Declined'].indexOf(x[18]) < 0).map(x => ({ d: day_(x[4]), t: time_(x[5]) })) }), on, time_(r[5]));
-  const warn = st !== 'Requested' && !due ? '' : on < now_('yyyy-MM-dd') ? 'This date has already passed.' : other ? 'Please check: ' + { booked: 'another booking', closed: 'a closed time', event: 'a mandir event' }[other] + ' is at the same time.' : '';
+  const warn = st !== 'Requested' && !due ? '' : on < now_('yyyy-MM-dd') ? 'This date has already passed.' : other ? 'Please check: ' + { booked: 'another booking', closed: 'a closed time', event: 'one of our events' }[other] + ' is at the same time.' : '';
   const priest = r[2] === 'Hawan' && (st === 'Requested' || due) ? '<label for="p">Priest assigned (optional)</label><input id="p" maxlength="80" autocomplete="off" value="' + h_(r[17]) + '">' : '';
   const info = [['Booking', r[0]], ['For', r[3]], ['Date', when_(r)], ['Time', time_(r[5])], ['Place', r[6]], ['Name', r[7]], ['Phone', r[8]], ['Email', r[9]], ['People', r[12] + ' (' + r[13] + ' family)']].concat(r[11] ? [['Priest preference', r[11]]] : [], r[17] && !priest ? [['Priest', r[17]]] : [], due || st === 'Confirmed' || (st === 'Cancelled' && r[16] === true) ? [['Payment', r[16] === true ? money_s(r[23], fee) + ' received' : r[21] ? 'They pressed "Payment done" ' + Utilities.formatDate(new Date(r[21]), 'America/Toronto', 'MMM d, h:mm a') : 'They have not pressed "Payment done" yet']] : []);
   const title = st === 'Requested' ? 'Confirm this booking?' : due ? 'Has the payment arrived?' : 'This booking is ' + h_(String(st).toLowerCase());
   const acts = st === 'Requested' ? priest + '<p>They will be emailed how to pay ' + fee + '.</p><button onclick="go(\'approve\')">Confirm</button><button class="alt" onclick="go(\'decline\')">Decline</button>'
-    : due ? '<p>Look for an Interac e-Transfer of ' + fee + ' from ' + h_(r[9]) + ' with the message ' + h_(r[0]) + '.</p>' + priest + '<label for="m">Amount received ($)</label><input id="m" inputmode="decimal" maxlength="10" autocomplete="off" value="' + fee.slice(1) + '"><button onclick="go(\'received\')">Payment received</button><p>Not there yet? Close this page and open the same email again later.</p><button class="alt" onclick="go(\'cancel\')">Cancel this booking</button>'
+    : due ? (EMAIL.test(set['Interac email'] || '') ? '<p>Look for an Interac e-Transfer of ' + fee + ' from ' + h_(r[9]) + ' with the message ' + h_(r[0]) + '.</p>' : '<p>Press the button below to confirm the booking.</p>') + priest + '<label for="m">Amount received ($)</label><input id="m" inputmode="decimal" maxlength="10" autocomplete="off" value="' + fee.slice(1) + '"><button onclick="go(\'received\')">Payment received</button><p>Not there yet? Close this page and open the same email again later.</p><button class="alt" onclick="go(\'cancel\')">Cancel this booking</button>'
     : st === 'Confirmed' ? '<p>Cancelling frees this time and emails them.</p><button class="alt" onclick="go(\'cancel\')">Cancel this booking</button>'
     : st === 'Cancelled' && r[16] === true ? '<p>They had paid ' + money_s(r[23], fee) + '. If you sent it back, press this so the Money tab is right.</p><button onclick="go(\'refunded\')">Refund sent</button>' : '';
   return page_('Confirm booking', '<h1>' + title + '</h1>' + (warn ? '<p class="warn">' + warn + '</p>' : '') + list_(info) + '<div id="act">' + acts + '</div><p id="msg" role="status"></p><script>function go(a){var p=document.getElementById("p"),n=document.getElementById("m"),b=document.querySelectorAll("button"),m=document.getElementById("msg"),say=function(t){m.textContent=t;m.scrollIntoView({block:"center"})};if((a==="cancel"||a==="decline")&&window.sure!==a){window.sure=a;say("Press again to "+a+" this booking.");return}b.forEach(function(x){x.disabled=true});say("Saving\u2026");google.script.run.withSuccessHandler(function(r){if(r.ok){document.querySelectorAll("dt").forEach(function(x){if(x.textContent==="Payment")x.parentNode.remove()});document.getElementById("act").remove();document.querySelector("h1").textContent="Done"}else b.forEach(function(x){x.disabled=false});say(r.msg)}).withFailureHandler(function(){say("That did not go through. Please try again.");b.forEach(function(x){x.disabled=false})}).decide(' + js_(id) + ',' + js_(key) + ',a,p?p.value:"",n?n.value:"")}</script>', set);
@@ -461,11 +470,11 @@ function reviewPage_(id, key) {
 function payPage_(id, key) {
   const r = rows_('Bookings').find(r => r[0] === id && String(key).length > 20 && r[22] === key), set = settings_(), fee = '$' + h_((set['Donation amount'] || '').replace(/[^\d.]/g, '') || '250');
   if (!r) return page_('Payment', '<h1>This link is not valid</h1><p>Please open the latest email for this booking.</p>', set);
-  const st = r[18], info = list_([['Booking', r[0]], ['For', r[3]], ['Date', when_(r)], ['Time', time_(r[5])]].concat(st === 'Awaiting payment' ? [['Amount', '$' + ((set['Donation amount'] || '').replace(/[^\d.]/g, '') || '250')], ['Send to', set['Interac email'] || 'Mandir\u2019s Interac email (to be added)'], ['Message', r[0]]] : st === 'Confirmed' && r[16] === true ? [['Paid', '$' + (r[23] > 0 ? r[23] % 1 ? Number(r[23]).toFixed(2) : r[23] : fee.slice(1))]] : []));
-  if (st !== 'Awaiting payment') return page_('Payment', '<h1>' + ({ 'Payment to check': 'Thank you', Confirmed: 'Your booking is confirmed', Requested: 'Waiting for the mandir' }[st] || 'This booking is ' + h_(String(st).toLowerCase())) + '</h1>' + info + '<p>' + ({ 'Payment to check': 'The mandir is checking your payment. We will email you once it arrives.', Confirmed: 'We have received your payment.', Requested: 'Please wait for the mandir to approve your booking before you pay.' }[st] || 'Please contact the mandir with any questions.') + '</p>', set);
-  return page_('Payment', '<h1>Have you sent your payment?</h1>' + info + (testing_(set) ? '<p>This is a test. Please do not send any money.</p>' : '') + '<div id="act"><button onclick="go()">Payment done</button></div><p id="msg" role="status"></p><script>function go(){var b=document.querySelector("button"),m=document.getElementById("msg");b.disabled=true;m.textContent="Saving\u2026";google.script.run.withSuccessHandler(function(ok){if(ok){document.getElementById("act").remove();document.querySelector("h1").textContent="Thank you";m.textContent="The mandir will check your payment and email you once it arrives."}else{b.disabled=false;m.textContent="That did not go through. Please try again."}}).withFailureHandler(function(){b.disabled=false;m.textContent="That did not go through. Please try again."}).paymentDone(' + js_(id) + ',' + js_(key) + ')}</script>', set);
+  const st = r[18], ready = EMAIL.test(set['Interac email'] || ''), info = list_([['Booking', r[0]], ['For', r[3]], ['Date', when_(r)], ['Time', time_(r[5])]].concat(st === 'Awaiting payment' && ready ? [['Amount', '$' + ((set['Donation amount'] || '').replace(/[^\d.]/g, '') || '250')], ['Send to', set['Interac email']], ['Message', r[0]]] : st === 'Confirmed' && r[16] === true ? [['Paid', '$' + (r[23] > 0 ? r[23] % 1 ? Number(r[23]).toFixed(2) : r[23] : fee.slice(1))]] : []));
+  if (st !== 'Awaiting payment') return page_('Payment', '<h1>' + ({ 'Payment to check': 'Thank you', Confirmed: 'Your booking is confirmed', Requested: 'Waiting to be confirmed' }[st] || 'This booking is ' + h_(String(st).toLowerCase())) + '</h1>' + info + '<p>' + ({ 'Payment to check': 'We are checking your payment. We will email you once it arrives.', Confirmed: 'We have received your payment.', Requested: 'Please wait for us to approve your booking before you pay.' }[st] || 'Please contact us with any questions.') + '</p>', set);
+  return page_('Payment', '<h1>' + (ready ? 'Have you sent your payment?' : 'Finish your booking') + '</h1>' + info + (!ready ? '<p>Payment details will be added here soon. For now, press the button to continue.</p>' : testing_(set) ? '<p>This is a test. Please do not send any money.</p>' : '') + '<div id="act"><button onclick="go()">Payment done</button></div><p id="msg" role="status"></p><script>function go(){var b=document.querySelector("button"),m=document.getElementById("msg");b.disabled=true;m.textContent="Saving\u2026";google.script.run.withSuccessHandler(function(ok){if(ok){document.getElementById("act").remove();document.querySelector("h1").textContent="Thank you";m.textContent="We will check your payment and email you once it arrives."}else{b.disabled=false;m.textContent="That did not go through. Please try again."}}).withFailureHandler(function(){b.disabled=false;m.textContent="That did not go through. Please try again."}).paymentDone(' + js_(id) + ',' + js_(key) + ')}</script>', set);
 }
 
 function page_(title, body, set) {
-  return HtmlService.createHtmlOutput('<style>.top{background:#8a1028;border-bottom:4px solid #f2bd45;color:#fff;text-align:center;padding:16px;font:600 19px/1.3 Georgia,serif}.top small{display:block;font-weight:400;color:#f2bd45}*{box-sizing:border-box}body{margin:0;background:#fff6e3;color:#3a0d17;font:17px/1.5 system-ui,sans-serif}main{overflow-wrap:anywhere;max-width:520px;margin:0 auto;padding:28px 18px}h1{font:600 26px/1.2 Georgia,serif;margin:0 0 18px;color:#8a1028}dl{margin:0 0 20px;background:#fffdf8;border:1px solid #f1d9a6;border-radius:10px;padding:4px 16px}dl div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:10px 0}dl div+div{border-top:1px solid #f1d9a6}dt{color:#7a4636}dd{margin:0;overflow-wrap:anywhere}label{font-weight:600}input{display:block;width:100%;min-height:50px;margin:6px 0 4px;padding:8px 12px;font:inherit;border:1px solid #d9b27a;border-radius:8px}button{display:block;width:100%;min-height:52px;margin-top:12px;font:600 17px system-ui;border-radius:8px;border:1px solid #c7420a;background:#c7420a;color:#fff;cursor:pointer}button.alt{background:none;color:#8a1f1f;border-color:#c9a3a0}button:disabled{opacity:.5}#msg{font-weight:600}.warn{background:#fadcd0;color:#8a1f1f;font-weight:600;padding:12px 16px;border-radius:8px;margin:0 0 18px}@media(max-width:400px){dl{padding:4px 12px}dl div{grid-template-columns:86px minmax(0,1fr)}}</style><div class="top">Arya Samaj Mississauga<small>\u0915\u0943\u0923\u094d\u0935\u0928\u094d\u0924\u094b \u0935\u093f\u0936\u094d\u0935\u092e\u093e\u0930\u094d\u092f\u092e\u094d</small></div><main>' + (testing_(set) ? '<p style="background:#f2bd45;padding:8px 14px;margin:0 0 18px;border-radius:8px">Test mode</p>' : '') + body + '</main>').setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createHtmlOutput('<style>.top{background:#8a1028;border-bottom:4px solid #f2bd45;color:#fff;text-align:center;padding:16px;font:600 19px/1.3 Georgia,serif}.top small{display:block;font-weight:400;color:#f2bd45}*{box-sizing:border-box}body{margin:0;background:#fff6e3;color:#3a0d17;font:17px/1.5 system-ui,sans-serif}main{overflow-wrap:anywhere;max-width:520px;margin:0 auto;padding:28px 18px}h1{font:600 26px/1.2 Georgia,serif;margin:0 0 18px;color:#8a1028}dl{margin:0 0 20px;background:#fffdf8;border:1px solid #f1d9a6;border-radius:10px;padding:4px 16px}dl div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:10px 0}dl div+div{border-top:1px solid #f1d9a6}dt{color:#7a4636}dd{margin:0;overflow-wrap:anywhere}label{font-weight:600}input{display:block;width:100%;min-height:50px;margin:6px 0 4px;padding:8px 12px;font:inherit;border:1px solid #d9b27a;border-radius:8px}button{display:block;width:100%;min-height:52px;margin-top:12px;font:600 17px system-ui;border-radius:8px;border:1px solid #c7420a;background:#c7420a;color:#fff;cursor:pointer}button.alt{background:none;color:#8a1f1f;border-color:#c9a3a0}button:disabled{opacity:.5}#msg{font-weight:600}.warn{background:#fadcd0;color:#8a1f1f;font-weight:600;padding:12px 16px;border-radius:8px;margin:0 0 18px}@media(max-width:400px){dl{padding:4px 12px}dl div{grid-template-columns:86px minmax(0,1fr)}}</style><div class="top">' + h_(shop_(set).name) + '<small>\u0938\u0930\u094d\u0935\u0947 \u092d\u0935\u0928\u094d\u0924\u0941 \u0938\u0941\u0916\u093f\u0928\u0903</small></div><main>' + (testing_(set) ? '<p style="background:#f2bd45;padding:8px 14px;margin:0 0 18px;border-radius:8px">Test mode</p>' : '') + body + '</main>').setTitle(title).addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
