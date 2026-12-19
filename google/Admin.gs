@@ -26,7 +26,7 @@ function signIn(code) {
   const role = !typed ? '' : typed === c.member ? 'member' : typed === c.admin ? 'admin' : '';
   if (!role) { cache.put('tries', tries + 1, 900); return { ok: false, msg: 'That code is not right. Please check it and try again.' }; }
   if (role === 'admin' && typed.length < 8) return { ok: false, msg: 'The admin code is too short to be safe. Make it at least 8 letters or numbers in the Settings tab.' };
-  const until = Date.now() + (role === 'admin' ? 30 : 365) * 864e5;
+  const until = Date.now() + 864e5; // a day at most; the app itself asks again each time it is opened
   return { ok: true, role: role, pass: pass_(role, until, typed) };
 }
 

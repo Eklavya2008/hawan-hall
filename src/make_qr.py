@@ -36,5 +36,5 @@ d.rectangle((p - box // 2, p - box // 2, p + c + box // 2, p + c + box // 2), fi
 im.paste(icon(c), (p, p))
 im.quantize(128, dither=0).save(os.path.join(D, 'qr.png'))
 page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'qr_page.html'), encoding='utf-8').read()
-open(os.path.join(D, 'qr.html'), 'w', encoding='utf-8').write(page.replace('{{URL}}', URL).replace('{{SHORT}}', URL.replace('https://', '').rstrip('/')))
+open(os.path.join(D, 'qr.html'), 'w', encoding='utf-8').write(page.replace('{{URL}}', URL))
 print(URL, n, 'modules')

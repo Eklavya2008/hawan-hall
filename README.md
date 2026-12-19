@@ -14,7 +14,7 @@ The app at that address is a **sample** for now. Its bookings are made up and no
 | Member code | Booking, calendar, own bookings, mantras |
 | Admin code | Everything members have, plus donation totals, every booking with contact details, and the buttons to approve, record payments, cancel and refund |
 
-The sample shows its own codes on the first screen. The real codes are only in the **Settings** tab of the mandir's Google Sheet. They are never in this project, because anyone can read this project.
+The app asks for a code each time it is opened, and again after 10 minutes away from it. The sample shows its own codes on the first screen. The real codes are only in the **Settings** tab of the mandir's Google Sheet. They are never in this project, because anyone can read this project.
 
 ## How it works
 
@@ -32,6 +32,7 @@ Nobody types bookings into the sheet. Donation totals add themselves up in its M
 | `docs/` | The app as people see it. GitHub publishes this folder. `config.js` is the switch between sample and real bookings. |
 | `google/` | The part that runs inside the Google Sheet: bookings, emails, payments, codes. |
 | `src/` | The app's source. Change `app.html`, then run `python3 src/build.py`. |
+| `.github/` | A job that applies packed changes to the app. Only people who can edit this project can start it. |
 | `tests/` | Automatic checks. They use a pretend Google, so they never send email or touch the real sheet. |
 
 ## Running the checks

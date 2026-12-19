@@ -59,13 +59,16 @@ In the **Settings** tab of the sheet:
 - [ ] **Member code** and **Admin code**: change them to your own. The admin code needs at least 8 letters or numbers.
 - [ ] Events and Closed times tabs are up to date.
 - [ ] Delete the test rows in the Bookings tab.
-- [ ] Last of all, set **Test mode** to `OFF`. From then on, emails go to real members.
+- [ ] Last of all, set **Test mode** to `OFF`. From then on, bookings are real.
+
+**Test mode** has three settings. `ON` sends every email to the test email only. `TESTERS` lets friends and family try it: they get their own emails, each marked as a test that needs no money. `OFF` is for real bookings.
 
 ## Part 4. The codes
 
 - Both codes are in the **Settings** tab of the sheet. Change one there at any time. Everyone who used the old code is asked again.
 - Give the admin code only to people who should see donations and phone numbers.
 - Leave **Member code** empty if anyone should be able to book without a code.
+- The app asks for the code each time it is opened, and again after 10 minutes away from it.
 - After 30 wrong codes the app stops accepting codes for 15 minutes.
 - Never write a code, password or the sheet's link in this project.
 

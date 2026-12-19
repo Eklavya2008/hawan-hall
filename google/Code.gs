@@ -3,7 +3,7 @@
  * @OnlyCurrentDoc
  */
 const HEAD = ['Booking no.', 'Booked on', 'Type', 'Details', 'Date', 'Time', 'Place', 'Name', 'Phone', 'Email', 'Address', 'Priest preference', 'People', 'Family members', 'Newsletter', 'Event updates', 'Donation received', 'Priest assigned', 'Status', 'Emails sent', 'Key', 'Payment done pressed', 'Member key', 'Amount received', 'Paid on'];
-const VERSION = '8', LONG = 120; // LONG = minutes a booking takes
+const VERSION = '9', LONG = 120; // LONG = minutes a booking takes
 const RITES = ['General hawan', 'Garbhadhan', 'Punsavan', 'Simantonnayan', 'Jatakarma', 'Namkaran', 'Nishkraman', 'Annaprashan', 'Chudakarma (Mundan)', 'Karnavedh', 'Upanayan', 'Vedarambh', 'Samavartan', 'Vivah', 'Vanaprasth', 'Sanyas', 'Antyeshti'];
 const OCCASIONS = ['Birthday', 'Engagement', 'Anniversary', 'Prayer meeting', 'Community gathering', 'Other function'];
 const EMAIL = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
@@ -52,7 +52,7 @@ function setup() {
   s.getRange('A2:C').setNumberFormat('@');
   s.setColumnWidth(1, 160).setColumnWidth(2, 320).setColumnWidth(3, 620);
   const have = rows_('Settings').map(r => r[0]);
-  [['Test mode', 'ON', 'ON = every email goes only to the test email below. Only the word OFF turns it off.'],
+  [['Test mode', 'ON', 'ON = every email goes only to the test email below. TESTERS = people who try the app get their own emails, marked as a test. OFF = real bookings.'],
    ['Test email', '', 'Type your own email here. It receives every email while test mode is on.'],
    ['Contact phone', '', 'Phone shown in the app and the emails.'],
    ['Contact email', '', 'Email shown in the app and the emails, for questions.'],
@@ -172,6 +172,7 @@ function clash_(data, date, time) {
 }
 
 function settings_() { const o = {}; rows_('Settings').forEach(r => o[r[0]] = String(r[1]).trim()); return o; }
+const trial_ = set => /^TESTERS?$/i.test(String(set['Test mode'] || '').trim()); // friends and family trying it out: they get their own emails
 const testing_ = set => String(set['Test mode'] || '').toUpperCase() !== 'OFF';
 
 /** What the app may show to anyone: no names or contact details. */
@@ -313,10 +314,10 @@ function send_(row, key) {
 
 function deliver_(to, subject, body, set, invite) {
   const test = testing_(set), intended = to;
-  if (test) to = set['Test email'];
+  if (test && !trial_(set)) to = set['Test email'];
   if (!EMAIL.test(String(to || ''))) return false;
   const mail = { to: to, name: 'Arya Samaj Mississauga', subject: (test ? '[TEST] ' : '') + subject, htmlBody:
-    body.replace('<!--test-->', () => test ? '<tr><td style="background:#fff6dc;padding:10px 20px;font:14px/1.5 Arial,sans-serif;color:#4a1c22;word-break:break-word">Test mode. In the real app this would go to ' + h_(intended || 'the mandir') + '.</td></tr>' : '') };
+    body.replace('<!--test-->', () => test ? '<tr><td style="background:#fff6dc;padding:10px 20px;font:14px/1.5 Arial,sans-serif;color:#4a1c22;word-break:break-word">' + (trial_(set) ? 'This is a test booking. Please do not send any money.' : 'Test mode. In the real app this would go to ' + h_(intended || 'the mandir') + '.') + '</td></tr>' : '') };
   if (invite) mail.attachments = [invite];
   MailApp.sendEmail(mail);
   return true;
