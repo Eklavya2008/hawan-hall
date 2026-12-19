@@ -1,6 +1,6 @@
 {
-  "name": "Arya Samaj Mississauga",
-  "short_name": "Arya Samaj",
+  "name": "Hawan & Hall",
+  "short_name": "Hawan & Hall",
   "description": "Book a hawan or the hall, join an event and read the mantras.",
   "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone", "orientation": "portrait",
