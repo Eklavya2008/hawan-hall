@@ -72,7 +72,7 @@ function adminCome(pass, id, came) {
   try {
     const i = rows_('Bookings').findIndex(r => r[0] && r[0] === id && r[2] === 'Event' && r[18] === 'Confirmed');
     if (i < 0) return { ok: false, msg: 'This registration was cancelled or is not in the sheet.', data: adminData(pass) };
-    SpreadsheetApp.getActive().getSheetByName('Bookings').getRange(i + 2, HEAD.length).setValue(n);
+    SpreadsheetApp.getActive().getSheetByName('Bookings').getRange(i + 2, HEAD.indexOf('People came') + 1).setValue(n);
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   return { ok: true, data: adminData(pass) };

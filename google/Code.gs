@@ -3,7 +3,7 @@
  * @OnlyCurrentDoc
  */
 const HEAD = ['Booking no.', 'Booked on', 'Type', 'Details', 'Date', 'Time', 'Place', 'Name', 'Phone', 'Email', 'Address', 'Priest preference', 'People', 'Family members', 'Newsletter', 'Event updates', 'Donation received', 'Priest assigned', 'Status', 'Emails sent', 'Key', 'Payment done pressed', 'Member key', 'Amount received', 'Paid on', 'People came', 'Payment method'];
-const VERSION = '12', LONG = 120; // LONG = minutes a booking takes
+const VERSION = '13', LONG = 120; // LONG = minutes a booking takes
 const RITES = ['General hawan', 'Garbhadhan', 'Punsavan', 'Simantonnayan', 'Jatakarma', 'Namkaran', 'Nishkraman', 'Annaprashan', 'Chudakarma (Mundan)', 'Karnavedh', 'Upanayan', 'Vedarambh', 'Samavartan', 'Vivah', 'Vanaprasth', 'Sanyas', 'Antyeshti'];
 const OCCASIONS = ['Birthday', 'Engagement', 'Anniversary', 'Prayer meeting', 'Community gathering', 'Other function'];
 const PAYBY = { Interac: 'Interac e-Transfer', Cash: 'Cash at the event', Cheque: 'Cheque at the event' };
@@ -60,7 +60,8 @@ function setup() {
    ['Test email', '', 'Type your own email here. It receives every email while test mode is on.'],
    ['Contact phone', '', 'Phone shown in the app and the emails.'],
    ['Contact email', '', 'Email shown in the app and the emails, for questions.'],
-   ['Approval email', '', 'The person who confirms bookings. They get one email per booking, with a confirm button.'],
+   ['Approval email', '', 'Where admin emails go when Admin emails is ON.'],
+   ['Admin emails', 'OFF', 'OFF = the admin gets no emails and approves everything in the app. ON = the admin also gets an email for each new request and each Payment done. People booking get their emails either way.'],
    ['Booking times', '9:00 AM, 11:00 AM, 1:00 PM, 4:00 PM', 'Times people can choose, separated by commas.'],
    ['Donation amount', '250', 'Dollars.'],
    ['Hall capacity', '', 'Most people allowed for bookings at the hall. Blank = no limit.'],
@@ -247,9 +248,9 @@ function book(b) {
   const res = save_(b || {});
   if (res.row) {
     send_(res.row, b.kind === 'event' ? 'confirmed' : 'notice'); // an event registration gets its ticket straight away
-    // If an earlier notice could not be sent (for example, the daily email limit), try it again now.
+    // If an earlier email to the person booking could not be sent (for example, the daily email limit), try it again now.
     const today = now_('yyyy-MM-dd');
-    rows_('Bookings').map((r, i) => [r, i + 2]).filter(x => x[0][0] && day_(x[0][4]) >= today && x[1] !== res.row).map(x => [x[1], { Requested: 'notice', 'Awaiting payment': 'pay', 'Payment to check': 'check', Confirmed: 'confirmed' }[x[0][18]], String(x[0][19]).split(', ')]).filter(x => x[1] && x[2].indexOf(x[1]) < 0).slice(0, 3).forEach(x => send_(x[0], x[1]));
+    rows_('Bookings').map((r, i) => [r, i + 2]).filter(x => x[0][0] && day_(x[0][4]) >= today && x[1] !== res.row).map(x => [x[1], Object.assign(adminMail_() ? { Requested: 'notice', 'Payment to check': 'check' } : {}, { 'Awaiting payment': 'pay', Confirmed: 'confirmed' })[x[0][18]], String(x[0][19]).split(', ')]).filter(x => x[1] && x[2].indexOf(x[1]) < 0).slice(0, 3).forEach(x => send_(x[0], x[1]));
   }
   delete res.row;
   return res;
@@ -308,7 +309,9 @@ function save_(b) {
 /* ---------- Emails ---------- */
 
 /** Sends one kind of email for one booking row, once. In test mode it can only go to the test email. */
+const adminMail_ = () => String(settings_()['Admin emails'] || '').trim().toUpperCase() === 'ON';
 function send_(row, key) {
+  if ((key === 'notice' || key === 'check') && !adminMail_()) return false; // admin works in the app; the person booking still gets their emails
   try {
     const s = SpreadsheetApp.getActive().getSheetByName('Bookings'), r = s.getRange(row, 1, 1, HEAD.length).getValues()[0], done = String(r[19]).split(', ').filter(String);
     if (!r[0] || done.indexOf(key) >= 0) return false;
